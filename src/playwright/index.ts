@@ -58,6 +58,7 @@ export const generatePlaywrightTests = (
             d = data as mouseInteractionData;
             if (d.type === MouseInteractions.Click) {
               const clickNode = nodeMap.get(d.id);
+              console.log(clickNode);
               const id = clickNode?.attributes?.id
                 ? `#${clickNode?.attributes?.id}`
                 : clickNode?.tagName === 'nav'
@@ -69,9 +70,15 @@ export const generatePlaywrightTests = (
                         ),
                       )
                       .join(' ')}")`
-                  : `${clickNode?.tagName}.${clickNode?.attributes?.class}`;
+                  : clickNode?.tagName === 'a'
+                    ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
+                        ?.map((node) => (node as any)?.['textContent'])
+                        .join(' ')}")`
+                    : clickNode !== undefined
+                      ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                      : undefined;
 
-              if (d.x && d.y) {
+              if (id && d.x && d.y) {
                 code += `${indent(2)}await page.locator(\`${id}\`).click();\n`;
                 code += `${indent(2)}await expect(page.locator(\`${id}\`)).toBeVisible();\n`; // Assert visibility after click
               }

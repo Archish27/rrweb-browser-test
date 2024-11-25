@@ -56,21 +56,29 @@ export const generateCypressTests = (
             if (d.type === MouseInteractions.Click) {
               const clickNode = nodeMap.get(d.id);
               const id = clickNode?.attributes?.id
-                ? `#${clickNode?.attributes?.id}`
-                : clickNode?.tagName === 'nav'
-                  ? `"${clickNode.childNodes
-                      ?.filter((f) => f.tagName === 'a')
-                      ?.map((node) =>
-                        node.childNodes?.map(
-                          (n1) => (n1 as any)?.['textContent'],
-                        ),
-                      )
-                      .join(' ')}"`
-                  : `${clickNode?.tagName}.${clickNode?.attributes?.class}`;
-              if (clickNode?.tagName === 'nav') {
-                code += `${indent(3)}cy.contains('${clickNode?.tagName}', ${id}).click();\n`;
-              } else {
-                code += `${indent(3)}cy.get('${id}').click();\n`;
+              ? `#${clickNode?.attributes?.id}`
+              : clickNode?.tagName === 'nav'
+                ? `${clickNode?.tagName}:text-is("${clickNode.childNodes
+                    ?.filter((f) => f.tagName === 'a')
+                    ?.map((node) =>
+                      node.childNodes?.map(
+                        (n1) => (n1 as any)?.['textContent'],
+                      ),
+                    )
+                    .join(' ')}")`
+                : clickNode?.tagName === 'a'
+                  ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
+                      ?.map((node) => (node as any)?.['textContent'])
+                      .join(' ')}")`
+                  : clickNode !== undefined
+                    ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                    : undefined;
+              if(id) {
+                if (clickNode?.tagName === 'nav') {
+                  code += `${indent(3)}cy.contains('${clickNode?.tagName}', ${id}).click();\n`;
+                } else {
+                  code += `${indent(3)}cy.get('${id}').click();\n`;
+                }
               }
             }
             break;

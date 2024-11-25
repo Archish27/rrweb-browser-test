@@ -65,12 +65,29 @@ export const generatePuppeteerTests = (
             d = data as mouseInteractionData;
             if (d.type === MouseInteractions.Click) {
               const clickNode = nodeMap.get(d.id);
-              const selector = clickNode?.attributes?.id
+              console.log(clickNode);
+              const id = clickNode?.attributes?.id
                 ? `#${clickNode?.attributes?.id}`
-                : clickNode?.attributes?.class
-                  ? `.${clickNode?.attributes?.class}`
-                  : `${clickNode?.tagName}`;
-              code += `${indent(2)}await page.click('${selector}');\n`;
+                : clickNode?.tagName === 'nav'
+                  ? `${clickNode?.tagName}:text-is("${clickNode.childNodes
+                      ?.filter((f) => f.tagName === 'a')
+                      ?.map((node) =>
+                        node.childNodes?.map(
+                          (n1) => (n1 as any)?.['textContent'],
+                        ),
+                      )
+                      .join(' ')}")`
+                  : clickNode?.tagName === 'a'
+                    ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
+                        ?.map((node) => (node as any)?.['textContent'])
+                        .join(' ')}")`
+                    : clickNode !== undefined
+                      ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                      : undefined;
+
+              if (id) {
+                code += `${indent(2)}await page.click('${id}');\n`;
+              }
             }
             break;
 
