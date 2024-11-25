@@ -1,5 +1,11 @@
 # rrweb-browser-test
 
+## 2.1.3
+
+### Patch Changes
+
+- ab9f474: indent fixes
+
 ## 2.1.2
 
 ### Patch Changes
