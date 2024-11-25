@@ -1,5 +1,11 @@
 # rrweb-browser-test
 
+## 2.1.2
+
+### Patch Changes
+
+- 105d878: :bug: fix in generating click tests
+
 ## 2.1.1
 
 ### Patch Changes
