@@ -58,7 +58,6 @@ export const generatePlaywrightTests = (
             d = data as mouseInteractionData;
             if (d.type === MouseInteractions.Click) {
               const clickNode = nodeMap.get(d.id);
-              console.log(clickNode);
               const id = clickNode?.attributes?.id
                 ? `#${clickNode?.attributes?.id}`
                 : clickNode?.tagName === 'nav'
