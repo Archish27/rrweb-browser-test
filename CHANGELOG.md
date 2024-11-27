@@ -1,5 +1,11 @@
 # rrweb-browser-test
 
+## 2.1.4
+
+### Patch Changes
+
+- 25667dc: :art: Removed console log line
+
 ## 2.1.3
 
 ### Patch Changes
