@@ -1,6 +1,6 @@
 {
   "name": "rrweb-browser-test",
-  "version": "2.1.4",
+  "version": "2.2.0",
   "description": "RRWeb events to generating browser test scripts",
   "main": "dist/index.js",
   "type": "module",
