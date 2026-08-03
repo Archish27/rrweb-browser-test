@@ -11,7 +11,7 @@ import {
   type scrollData,
   type viewportResizeData,
 } from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, indent } from '../utils';
+import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
 
 export const generatePuppeteerTests = (
   events: Array<eventWithTime | string>,
@@ -54,7 +54,8 @@ export const generatePuppeteerTests = (
         const type = data.source;
         let d;
         switch (type) {
-          case IncrementalSource.MouseMove || IncrementalSource.TouchMove:
+          case IncrementalSource.MouseMove:
+          case IncrementalSource.TouchMove:
             d = data as mousemoveData;
             if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
               code += `${indent(2)}await page.mouse.move(${d.positions[0].x}, ${d.positions[0].y});\n`;
@@ -81,7 +82,7 @@ export const generatePuppeteerTests = (
                         ?.map((node) => (node as any)?.['textContent'])
                         .join(' ')}")`
                     : clickNode !== undefined
-                      ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                      ? cssSelector(clickNode)
                       : undefined;
 
               if (id) {

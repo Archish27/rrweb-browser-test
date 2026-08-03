@@ -11,7 +11,7 @@ import {
   type scrollData,
   type viewportResizeData,
 } from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, indent } from '../utils';
+import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
 
 export const generateCypressTests = (
   events: Array<eventWithTime | string>,
@@ -44,7 +44,8 @@ export const generateCypressTests = (
         const type = data.source;
         let d;
         switch (type) {
-          case IncrementalSource.MouseMove || IncrementalSource.TouchMove:
+          case IncrementalSource.MouseMove:
+          case IncrementalSource.TouchMove:
             d = data as mousemoveData;
             if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
               code += `${indent(3)}cy.get('body').trigger('mousemove', { clientX: ${d.positions[0].x}, clientY: ${d.positions[0].y} });\n`;
@@ -71,7 +72,7 @@ export const generateCypressTests = (
                         ?.map((node) => (node as any)?.['textContent'])
                         .join(' ')}")`
                     : clickNode !== undefined
-                      ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                      ? cssSelector(clickNode)
                       : undefined;
               if (id) {
                 if (clickNode?.tagName === 'nav') {

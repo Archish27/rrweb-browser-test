@@ -11,7 +11,7 @@ import {
   type scrollData,
   type viewportResizeData,
 } from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, indent } from '../utils';
+import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
 
 export const generateSeleniumTests = (
   events: Array<eventWithTime | string>,
@@ -53,7 +53,8 @@ export const generateSeleniumTests = (
         const type = data.source;
         let d;
         switch (type) {
-          case IncrementalSource.MouseMove || IncrementalSource.TouchMove:
+          case IncrementalSource.MouseMove:
+          case IncrementalSource.TouchMove:
             d = data as mousemoveData;
             if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
               code += `${indent(2)}await driver.actions().move({ x: ${d.positions[0].x}, y: ${d.positions[0].y} }).perform();\n`;
@@ -80,7 +81,7 @@ export const generateSeleniumTests = (
                         ?.map((node) => (node as any)?.['textContent'])
                         .join(' ')}")`
                     : clickNode !== undefined
-                      ? `${clickNode?.tagName}.${clickNode?.attributes?.class}`
+                      ? cssSelector(clickNode)
                       : undefined;
               if (id) {
                 code += `${indent(2)}await driver.findElement(By.css('${id}')).click();\n`;
