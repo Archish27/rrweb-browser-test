@@ -1,0 +1,141 @@
+[
+  {
+    "type": 4,
+    "timestamp": 1700000000000,
+    "data": {
+      "href": "https://example.com/login",
+      "width": 1280,
+      "height": 720
+    }
+  },
+  {
+    "type": 2,
+    "timestamp": 1700000000010,
+    "data": {
+      "node": {
+        "type": 0,
+        "id": 1,
+        "childNodes": [
+          {
+            "type": 2,
+            "id": 2,
+            "tagName": "html",
+            "attributes": {},
+            "childNodes": [
+              {
+                "type": 2,
+                "id": 3,
+                "tagName": "body",
+                "attributes": {},
+                "childNodes": [
+                  {
+                    "type": 2,
+                    "id": 4,
+                    "tagName": "form",
+                    "attributes": { "class": "login-form" },
+                    "childNodes": [
+                      {
+                        "type": 2,
+                        "id": 5,
+                        "tagName": "input",
+                        "attributes": { "type": "email", "name": "email" },
+                        "childNodes": []
+                      },
+                      {
+                        "type": 2,
+                        "id": 6,
+                        "tagName": "input",
+                        "attributes": {
+                          "type": "password",
+                          "name": "password"
+                        },
+                        "childNodes": []
+                      },
+                      {
+                        "type": 2,
+                        "id": 7,
+                        "tagName": "label",
+                        "attributes": {},
+                        "childNodes": [
+                          {
+                            "type": 2,
+                            "id": 8,
+                            "tagName": "input",
+                            "attributes": {
+                              "type": "checkbox",
+                              "id": "remember"
+                            },
+                            "childNodes": []
+                          },
+                          { "type": 3, "id": 9, "textContent": "Remember me" }
+                        ]
+                      },
+                      {
+                        "type": 2,
+                        "id": 10,
+                        "tagName": "button",
+                        "attributes": {
+                          "type": "submit",
+                          "class": "btn btn-primary"
+                        },
+                        "childNodes": [
+                          { "type": 3, "id": 11, "textContent": "Sign in" }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "initialOffset": { "top": 0, "left": 0 }
+    }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000001000,
+    "data": { "source": 2, "type": 5, "id": 5 }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000001100,
+    "data": { "source": 5, "id": 5, "text": "j", "isChecked": false }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000001200,
+    "data": {
+      "source": 5,
+      "id": 5,
+      "text": "jane@example.com",
+      "isChecked": false
+    }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000002000,
+    "data": { "source": 2, "type": 5, "id": 6 }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000002100,
+    "data": { "source": 5, "id": 6, "text": "********", "isChecked": false }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000003000,
+    "data": { "source": 2, "type": 2, "id": 9, "x": 40, "y": 220 }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000003010,
+    "data": { "source": 5, "id": 8, "text": "on", "isChecked": true }
+  },
+  {
+    "type": 3,
+    "timestamp": 1700000004000,
+    "data": { "source": 2, "type": 2, "id": 11, "x": 60, "y": 260 }
+  }
+]

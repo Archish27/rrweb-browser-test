@@ -1,0 +1,64 @@
+name: Bug report
+description: Generated test code is wrong, broken, or doesn't run
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The fastest way to a fix is a small recording that reproduces it.
+        **Recordings can contain personal data** — trim them to the events that matter and
+        scrub URLs, text and input values before attaching.
+
+  - type: dropdown
+    id: framework
+    attributes:
+      label: Framework
+      multiple: true
+      options:
+        - Playwright
+        - Cypress
+        - Puppeteer
+        - Selenium
+        - Appium
+        - Espresso
+        - XCUITest
+        - Detox
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: rrweb-browser-test version
+      placeholder: '2.2.0'
+    validations:
+      required: true
+
+  - type: input
+    id: rrweb-version
+    attributes:
+      label: rrweb version used to record
+      placeholder: '2.0.0-alpha.17'
+
+  - type: textarea
+    id: generated
+    attributes:
+      label: Generated code
+      description: The lines that are wrong.
+      render: ts
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: events
+    attributes:
+      label: Minimal events (JSON)
+      description: The rrweb events needed to reproduce, or attach a .json file.
+      render: json
