@@ -1,16 +1,53 @@
 {
   "name": "rrweb-browser-test",
   "version": "2.2.0",
-  "description": "RRWeb events to generating browser test scripts",
-  "main": "dist/index.js",
+  "description": "Generate Playwright, Cypress, Puppeteer, Selenium and mobile (Appium, Espresso, XCUITest, Detox) tests from rrweb session recordings",
+  "keywords": [
+    "rrweb",
+    "session-replay",
+    "session-recording",
+    "test-generation",
+    "e2e",
+    "playwright",
+    "cypress",
+    "puppeteer",
+    "selenium",
+    "appium",
+    "espresso",
+    "xcuitest",
+    "detox"
+  ],
+  "homepage": "https://github.com/Archish27/rrweb-browser-test#readme",
+  "bugs": {
+    "url": "https://github.com/Archish27/rrweb-browser-test/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Archish27/rrweb-browser-test.git"
+  },
+  "license": "MIT",
+  "author": "Archish Thakkar",
   "type": "module",
-  "devDependencies": {
-    "@arethetypeswrong/cli": "^0.17.0",
-    "@changesets/cli": "^2.27.10",
-    "prettier": "^3.3.3",
-    "tsup": "^8.3.5",
-    "typescript": "^5.6.3",
-    "vitest": "^2.1.5"
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "import": "./dist/index.js",
+      "default": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "dev": "vitest",
@@ -22,34 +59,21 @@
     "test": "vitest run",
     "check-format": "prettier --check .",
     "check-exports": "attw --pack . --ignore-rules=cjs-resolves-to-esm",
-    "local-release": "changeset version && changeset publish",
-    "prepublishOnly": "npm run ci"
+    "prepublishOnly": "npm run ci",
+    "test:coverage": "vitest run --coverage",
+    "changeset": "changeset",
+    "release": "npm run build && changeset publish"
   },
-  "exports": {
-    "./package.json": "./package.json",
-    ".": {
-      "import": "./dist/index.js",
-      "default": "./dist/index.cjs"
-    }
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Archish27/rrweb-browser-test.git"
-  },
-  "keywords": [
-    "rrweb",
-    "playwright",
-    "puppeteer",
-    "cypress",
-    "selenium"
-  ],
-  "author": "",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/Archish27/rrweb-browser-test/issues"
-  },
-  "homepage": "https://github.com/Archish27/rrweb-browser-test#readme",
   "dependencies": {
     "@rrweb/types": "^2.0.0-alpha.17"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.17.0",
+    "@changesets/cli": "^2.27.10",
+    "@vitest/coverage-v8": "^2.1.9",
+    "prettier": "^3.3.3",
+    "tsup": "^8.3.5",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
   }
 }

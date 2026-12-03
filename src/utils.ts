@@ -1,71 +1,57 @@
-import type { fullSnapshotEvent } from '@rrweb/types';
-import type { SerializedNodeWithId } from './types';
-
 export const indent = (level: number) => ' '.repeat(level);
 
 /**
- * Builds a safe CSS selector for a node. Handles the common cases:
- * an `id`, multiple space-separated classes (joined with `.`), links/nav
- * with their text, or a bare tag name — never emits `tag.undefined`.
+ * Render `value` as a single-quoted JavaScript string literal. Every value
+ * that came from a recording (URLs, selectors, typed text) goes through this
+ * so quotes, backslashes and newlines can't break the generated file.
  */
-export const cssSelector = (
-  node?: SerializedNodeWithId,
-): string | undefined => {
-  if (!node?.tagName) return undefined;
-  const attrs = node.attributes ?? {};
-  if (attrs.id) return `#${attrs.id}`;
+export const q = (value: string): string =>
+  `'${value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .split(String.fromCharCode(0x2028))
+    .join('\\u2028')
+    .split(String.fromCharCode(0x2029))
+    .join('\\u2029')}'`;
 
-  const text = (node.childNodes ?? [])
-    .map((n) => (n as any)?.textContent as string | undefined)
-    .filter(Boolean)
-    .join(' ')
-    .trim();
+const escapeDoubleQuoted = (value: string) =>
+  value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t');
 
-  if (node.tagName === 'a' && text) return `a:has-text("${text}")`;
+/** A Kotlin string literal; `$` is escaped so it can't start a template. */
+export const kotlinString = (value: string): string =>
+  `"${escapeDoubleQuoted(value).replace(/\$/g, '\\$')}"`;
 
-  const cls = (attrs.class as string | undefined)?.trim();
-  if (cls) {
-    const chain = cls
-      .split(/\s+/)
-      .filter(Boolean)
-      // CSS.escape-lite: guard classes that start with a digit or contain
-      // characters that aren't valid in a bare class selector.
-      .map((c) => (/^[A-Za-z_-][\w-]*$/.test(c) ? c : `[class~="${c}"]`))
-      .map((c) => (c.startsWith('[') ? c : `.${c}`))
-      .join('');
-    return `${node.tagName}${chain}`;
-  }
-  return node.tagName;
-};
+/** A Swift string literal; `\(` interpolation is neutralised by `\\`. */
+export const swiftString = (value: string): string =>
+  `"${escapeDoubleQuoted(value)}"`;
+
+/** A double-quoted string inside another language's string (UiSelector). */
+export const doubleQuoted = (value: string): string =>
+  `"${escapeDoubleQuoted(value)}"`;
+
 /**
- * Builds a map of all nodes by their IDs from a FullSnapshotEvent.
- * @param rootNode - The root node of the snapshot tree.
- * @returns A map where keys are node IDs and values are the corresponding nodes.
+ * Input types that can't be typed into (sliders, pickers): generators set
+ * their value directly and dispatch input/change instead.
  */
-export const buildNodeMapFromFullSnapshots = (
-  fullSnapshots: fullSnapshotEvent[],
-): Map<number, SerializedNodeWithId> => {
-  const idMap = new Map<number, SerializedNodeWithId>();
+const SCRIPT_VALUE_TYPES = new Set([
+  'range',
+  'color',
+  'date',
+  'time',
+  'datetime-local',
+  'month',
+  'week',
+]);
+export const isScriptValueInput = (t: { inputType?: string }) =>
+  !!t.inputType && SCRIPT_VALUE_TYPES.has(t.inputType);
 
-  // Iterate over each FullSnapshotEvent
-  fullSnapshots.forEach((snapshot: fullSnapshotEvent) => {
-    const rootNode = snapshot.data.node; // Get the root node of the full snapshot
-
-    // Recursive function to process each node and add it to the map
-    function processNode(node: SerializedNodeWithId) {
-      idMap.set(node.id, node); // Add node to map using its ID
-
-      // Recursively process child nodes, if any
-      if (node.childNodes) {
-        node.childNodes.forEach((childNode) => {
-          processNode(childNode);
-        });
-      }
-    }
-
-    // Start the recursive node processing from the root node
-    processNode(rootNode);
-  });
-
-  return idMap;
-};
+export const MASKED_VALUE_TODO =
+  '// TODO: this value was masked in the recording — replace with test data';
+export const MASKED_PLACEHOLDER = 'TODO_MASKED_VALUE';

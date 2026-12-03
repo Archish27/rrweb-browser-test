@@ -1,131 +1,74 @@
-import {
-  EventType,
-  IncrementalSource,
-  MouseInteractions,
-  type eventWithTime,
-  type fullSnapshotEvent,
-  type inputData,
-  type mediaInteractionData,
-  type mouseInteractionData,
-  type mousemoveData,
-  type scrollData,
-  type viewportResizeData,
-} from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
+import type { eventWithTime } from '@rrweb/types';
+import type { Target } from '../selector';
+import { MASKED_PLACEHOLDER, MASKED_VALUE_TODO, indent, q } from '../utils';
+import { extractWebActions } from '../web/actions';
+
+const locator = (t: Target): string =>
+  t.withText
+    ? `page.locator(${q(t.withText.css)}, { hasText: ${q(t.withText.text)} })`
+    : `page.locator(${q(t.css)})`;
 
 export const generatePlaywrightTests = (
   events: Array<eventWithTime | string>,
 ): string => {
+  const i = indent(2);
   let code = '';
 
   code += `import { test, expect } from '@playwright/test';\n\n`;
-  code += `test('TODO: name the test block', async ({ page, context }) => {\n`;
+  code += `test('TODO: name the test block', async ({ page }) => {\n`;
 
-  const fullSnapshotEvents = events.filter(
-    (event) => (event as eventWithTime).type === EventType.FullSnapshot,
-  ) as fullSnapshotEvent[];
-  const nodeMap = buildNodeMapFromFullSnapshots(fullSnapshotEvents);
-
-  code += `${indent(2)}const newTab = await context.newPage();\n`;
-
-  events.forEach((event: eventWithTime | string) => {
-    const e = event as eventWithTime;
-    switch (e.type) {
-      case EventType.Meta:
-        if (e.data.href) {
-          code += `${indent(2)}await page.goto('${e.data.href}');\n`;
-          code += `${indent(2)}await expect(page).toHaveURL('${e.data.href}');\n`;
-        }
-        if (e.data.width && e.data.height) {
-          code += `${indent(2)}await page.setViewportSize({ width: ${e.data.width}, height: ${e.data.height} });\n`;
-          code += `${indent(2)}await expect(page).toHaveViewportSize({ width: ${e.data.width}, height: ${e.data.height} });\n`; // Assert viewport size
+  extractWebActions(events).forEach((a) => {
+    switch (a.kind) {
+      case 'navigate':
+        code += `${i}await page.goto(${q(a.href)});\n`;
+        code += `${i}await expect(page).toHaveURL(${q(a.href)});\n`;
+        break;
+      case 'viewport':
+        code += `${i}await page.setViewportSize({ width: ${a.width}, height: ${a.height} });\n`;
+        code += `${i}await expect(page).toHaveViewportSize({ width: ${a.width}, height: ${a.height} });\n`;
+        break;
+      case 'mousemove':
+        code += `${i}await page.mouse.move(${a.x}, ${a.y});\n`;
+        break;
+      case 'click':
+        code += `${i}await ${locator(a.target)}.click();\n`;
+        break;
+      case 'dblclick':
+        code += `${i}await ${locator(a.target)}.dblclick();\n`;
+        break;
+      case 'fill':
+        if (a.masked) {
+          code += `${i}${MASKED_VALUE_TODO}\n`;
+          code += `${i}await ${locator(a.target)}.fill(${q(MASKED_PLACEHOLDER)});\n`;
+        } else {
+          code += `${i}await ${locator(a.target)}.fill(${q(a.value)});\n`;
+          code += `${i}await expect(${locator(a.target)}).toHaveValue(${q(a.value)});\n`;
         }
         break;
-
-      case EventType.IncrementalSnapshot:
-        const data = e.data;
-        const type = data.source;
-        let d;
-        switch (type) {
-          case IncrementalSource.MouseMove:
-          case IncrementalSource.TouchMove:
-            d = data as mousemoveData;
-            if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
-              code += `${indent(2)}await page.mouse.move(${d.positions[0].x}, ${d.positions[0].y});\n`;
-            }
-            break;
-
-          case IncrementalSource.MouseInteraction:
-            d = data as mouseInteractionData;
-            if (d.type === MouseInteractions.Click) {
-              const clickNode = nodeMap.get(d.id);
-              const id = clickNode?.attributes?.id
-                ? `#${clickNode?.attributes?.id}`
-                : clickNode?.tagName === 'nav'
-                  ? `${clickNode?.tagName}:text-is("${clickNode.childNodes
-                      ?.filter((f) => f.tagName === 'a')
-                      ?.map((node) =>
-                        node.childNodes?.map(
-                          (n1) => (n1 as any)?.['textContent'],
-                        ),
-                      )
-                      .join(' ')}")`
-                  : clickNode?.tagName === 'a'
-                    ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
-                        ?.map((node) => (node as any)?.['textContent'])
-                        .join(' ')}")`
-                    : clickNode !== undefined
-                      ? cssSelector(clickNode)
-                      : undefined;
-
-              if (id && d.x && d.y) {
-                code += `${indent(2)}await page.locator(\`${id}\`).click();\n`;
-                code += `${indent(2)}await expect(page.locator(\`${id}\`)).toBeVisible();\n`; // Assert visibility after click
-              }
-              break;
-            }
-            break;
-
-          case IncrementalSource.Scroll:
-            d = data as scrollData;
-            if (d.x && d.y) {
-              code += `${indent(2)}await page.mouse.wheel(() => { document.querySelector('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]').scrollTo(${d.x}, ${d.y}); });\n`;
-              code += `${indent(2)}await expect(page.locator('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]')).toBeVisible();\n`; // Assert element visibility after scroll
-            }
-            break;
-
-          case IncrementalSource.ViewportResize:
-            d = data as viewportResizeData;
-            if (d.width && d.height) {
-              code += `${indent(2)}await page.setViewportSize({ width: ${d.width}, height: ${d.height} });\n`;
-              code += `${indent(2)}await expect(page).toHaveViewportSize({ width: ${d.width}, height: ${d.height} });\n`; // Assert viewport size
-            }
-            break;
-
-          case IncrementalSource.Input:
-            d = data as inputData;
-            if (d.text) {
-              code += `${indent(2)}await page.fill('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]', '${d.text}');\n`;
-              code += `${indent(2)}await expect(page.locator('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]')).toHaveValue('${d.text}');\n`; // Assert input value
-            }
-            break;
-
-          case IncrementalSource.MediaInteraction:
-            d = data as mediaInteractionData;
-            if (d.type) {
-              code += `${indent(2)}await page.$eval('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]', el => el.${d.type}());\n`;
-              code += `${indent(2)}await expect(page.locator('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]')).toBeVisible();\n`; // Assert visibility of the media element
-            }
-            break;
-        }
+      case 'check':
+        // Custom checkboxes often hide the native <input>; force skips the
+        // visibility check, and setChecked is a no-op if already in state.
+        code += `${i}await ${locator(a.target)}.setChecked(${a.checked}, { force: true });\n`;
+        code += `${i}await expect(${locator(a.target)}).toBeChecked({ checked: ${a.checked} });\n`;
         break;
-
-      default:
+      case 'select':
+        if (a.masked) code += `${i}${MASKED_VALUE_TODO}\n`;
+        code += `${i}await ${locator(a.target)}.selectOption(${q(a.masked ? MASKED_PLACEHOLDER : a.value)});\n`;
+        break;
+      case 'scroll':
+        code += a.target
+          ? `${i}await ${locator(a.target)}.evaluate((el) => el.scrollTo(${a.x}, ${a.y}));\n`
+          : `${i}await page.evaluate(() => window.scrollTo(${a.x}, ${a.y}));\n`;
+        break;
+      case 'media':
+        code += `${i}await ${locator(a.target)}.evaluate('(el) => el.${a.action}()');\n`;
+        break;
+      case 'seek':
+        code += `${i}await ${locator(a.target)}.evaluate('(el) => { el.currentTime = ${a.currentTime}; }');\n`;
         break;
     }
   });
 
-  code += `${indent(1)}});\n`;
-
+  code += `});\n`;
   return code;
 };

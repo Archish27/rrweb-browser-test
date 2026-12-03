@@ -1,0 +1,55 @@
+name: Release
+
+# On every push to main, changesets/action either:
+#   - opens/updates a "Version Packages" PR that bumps the version and
+#     CHANGELOG from the pending .changeset/*.md files, or
+#   - when that PR is merged (no pending changesets), publishes to npm.
+#
+# Publishing uses npm trusted publishing (OIDC) — no NPM_TOKEN secret.
+# One-time setup on npmjs.com: package settings → Trusted Publisher →
+# GitHub Actions, repository Archish27/rrweb-browser-test, workflow release.yml.
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: write # push the version commit and tags
+  pull-requests: write # open the Version Packages PR
+  id-token: write # npm trusted publishing + provenance
+
+jobs:
+  release:
+    name: Version or publish
+    if: github.repository == 'Archish27/rrweb-browser-test'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm >= 11.5.1.
+      - run: npm install -g npm@latest
+
+      - run: npm ci
+
+      - run: npm run lint && npm test
+
+      - name: Create release PR or publish
+        uses: changesets/action@v1
+        with:
+          version: npx changeset version
+          publish: npm run release
+          commit: 'chore: version packages'
+          title: 'chore: version packages'
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

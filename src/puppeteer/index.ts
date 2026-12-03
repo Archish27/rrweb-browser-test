@@ -1,140 +1,86 @@
+import type { eventWithTime } from '@rrweb/types';
 import {
-  EventType,
-  IncrementalSource,
-  MouseInteractions,
-  type eventWithTime,
-  type fullSnapshotEvent,
-  type inputData,
-  type mediaInteractionData,
-  type mouseInteractionData,
-  type mousemoveData,
-  type scrollData,
-  type viewportResizeData,
-} from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
+  MASKED_PLACEHOLDER,
+  MASKED_VALUE_TODO,
+  indent,
+  isScriptValueInput,
+  q,
+} from '../utils';
+import { extractWebActions } from '../web/actions';
 
 export const generatePuppeteerTests = (
   events: Array<eventWithTime | string>,
 ): string => {
+  const i = indent(4);
   let code = '';
 
   code += `const puppeteer = require('puppeteer');\n\n`;
   code += `describe('TODO: name the test block', () => {\n`;
-  code += `${indent(1)}let browser, page;\n\n`;
-  code += `${indent(1)}beforeAll(async () => {\n`;
-  code += `${indent(2)}browser = await puppeteer.launch();\n`;
-  code += `${indent(2)}page = await browser.newPage();\n`;
-  code += `${indent(1)}});\n\n`;
-  code += `${indent(1)}afterAll(async () => {\n`;
-  code += `${indent(2)}await browser.close();\n`;
-  code += `${indent(1)}});\n\n`;
+  code += `${indent(2)}let browser, page;\n\n`;
+  code += `${indent(2)}beforeAll(async () => {\n`;
+  code += `${i}browser = await puppeteer.launch();\n`;
+  code += `${i}page = await browser.newPage();\n`;
+  code += `${indent(2)}});\n\n`;
+  code += `${indent(2)}afterAll(async () => {\n`;
+  code += `${i}await browser.close();\n`;
+  code += `${indent(2)}});\n\n`;
+  code += `${indent(2)}test('TODO: name the test case', async () => {\n`;
 
-  code += `${indent(1)}test('TODO: name the test case', async () => {\n`;
-
-  const fullSnapshotEvents = events.filter(
-    (event) => (event as eventWithTime).type === EventType.FullSnapshot,
-  ) as fullSnapshotEvent[];
-  const nodeMap = buildNodeMapFromFullSnapshots(fullSnapshotEvents);
-
-  events.forEach((event: eventWithTime | string) => {
-    const e = event as eventWithTime;
-    switch (e.type) {
-      case EventType.Meta:
-        if (e.data.href) {
-          code += `${indent(2)}await page.goto('${e.data.href}');\n`;
-          code += `${indent(2)}await expect(page.url()).toBe('${e.data.href}');\n`;
-        }
-        if (e.data.width && e.data.height) {
-          code += `${indent(2)}await page.setViewport({ width: ${e.data.width}, height: ${e.data.height} });\n`;
+  extractWebActions(events).forEach((a) => {
+    switch (a.kind) {
+      case 'navigate':
+        code += `${i}await page.goto(${q(a.href)});\n`;
+        code += `${i}expect(page.url()).toBe(${q(a.href)});\n`;
+        break;
+      case 'viewport':
+        code += `${i}await page.setViewport({ width: ${a.width}, height: ${a.height} });\n`;
+        break;
+      case 'mousemove':
+        code += `${i}await page.mouse.move(${a.x}, ${a.y});\n`;
+        break;
+      case 'click':
+        code += `${i}await page.click(${q(a.target.css)});\n`;
+        break;
+      case 'dblclick':
+        code += `${i}await page.click(${q(a.target.css)}, { clickCount: 2 });\n`;
+        break;
+      case 'fill': {
+        const sel = q(a.target.css);
+        const value = a.masked ? MASKED_PLACEHOLDER : a.value;
+        if (a.masked) code += `${i}${MASKED_VALUE_TODO}\n`;
+        if (isScriptValueInput(a.target)) {
+          code += `${i}await page.$eval(${sel}, (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, ${q(value)});\n`;
+        } else {
+          // Select the existing text so typing replaces it.
+          code += `${i}await page.click(${sel}, { clickCount: 3 });\n`;
+          code += `${i}await page.keyboard.press('Backspace');\n`;
+          if (value) code += `${i}await page.type(${sel}, ${q(value)});\n`;
         }
         break;
-
-      case EventType.IncrementalSnapshot:
-        const data = e.data;
-        const type = data.source;
-        let d;
-        switch (type) {
-          case IncrementalSource.MouseMove:
-          case IncrementalSource.TouchMove:
-            d = data as mousemoveData;
-            if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
-              code += `${indent(2)}await page.mouse.move(${d.positions[0].x}, ${d.positions[0].y});\n`;
-            }
-            break;
-
-          case IncrementalSource.MouseInteraction:
-            d = data as mouseInteractionData;
-            if (d.type === MouseInteractions.Click) {
-              const clickNode = nodeMap.get(d.id);
-              const id = clickNode?.attributes?.id
-                ? `#${clickNode?.attributes?.id}`
-                : clickNode?.tagName === 'nav'
-                  ? `${clickNode?.tagName}:text-is("${clickNode.childNodes
-                      ?.filter((f) => f.tagName === 'a')
-                      ?.map((node) =>
-                        node.childNodes?.map(
-                          (n1) => (n1 as any)?.['textContent'],
-                        ),
-                      )
-                      .join(' ')}")`
-                  : clickNode?.tagName === 'a'
-                    ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
-                        ?.map((node) => (node as any)?.['textContent'])
-                        .join(' ')}")`
-                    : clickNode !== undefined
-                      ? cssSelector(clickNode)
-                      : undefined;
-
-              if (id) {
-                code += `${indent(2)}await page.click('${id}');\n`;
-              }
-            }
-            break;
-
-          case IncrementalSource.Scroll:
-            d = data as scrollData;
-            if (d.x && d.y) {
-              const elementId = nodeMap.get(d.id)?.attributes?.id || '';
-              code += `${indent(2)}await page.evaluate(() => {\n`;
-              code += `${indent(3)}document.querySelector('#${elementId}').scrollTo(${d.x}, ${d.y});\n`;
-              code += `${indent(2)}});\n`;
-            }
-            break;
-
-          case IncrementalSource.ViewportResize:
-            d = data as viewportResizeData;
-            if (d.width && d.height) {
-              code += `${indent(2)}await page.setViewport({ width: ${d.width}, height: ${d.height} });\n`;
-            }
-            break;
-
-          case IncrementalSource.Input:
-            d = data as inputData;
-            if (d.text) {
-              const elementId = nodeMap.get(d.id)?.attributes?.id || '';
-              code += `${indent(2)}await page.type('#${elementId}', '${d.text}');\n`;
-            }
-            break;
-
-          case IncrementalSource.MediaInteraction:
-            d = data as mediaInteractionData;
-            if (d.type) {
-              const elementId = nodeMap.get(d.id)?.attributes?.id || '';
-              code += `${indent(2)}await page.evaluate(() => {\n`;
-              code += `${indent(3)}document.querySelector('#${elementId}').${d.type}();\n`;
-              code += `${indent(2)}});\n`;
-            }
-            break;
-        }
+      }
+      case 'check':
+        // DOM click: works even when a custom checkbox hides the <input>.
+        code += `${i}await page.$eval(${q(a.target.css)}, (el) => { if (el.checked !== ${a.checked}) el.click(); });\n`;
         break;
-
-      default:
+      case 'select':
+        if (a.masked) code += `${i}${MASKED_VALUE_TODO}\n`;
+        code += `${i}await page.select(${q(a.target.css)}, ${q(a.masked ? MASKED_PLACEHOLDER : a.value)});\n`;
+        break;
+      case 'scroll':
+        code += a.target
+          ? `${i}await page.$eval(${q(a.target.css)}, (el) => el.scrollTo(${a.x}, ${a.y}));\n`
+          : `${i}await page.evaluate(() => window.scrollTo(${a.x}, ${a.y}));\n`;
+        break;
+      case 'media':
+        code += `${i}await page.$eval(${q(a.target.css)}, (el) => el.${a.action}());\n`;
+        break;
+      case 'seek':
+        code += `${i}await page.$eval(${q(a.target.css)}, (el) => { el.currentTime = ${a.currentTime}; });\n`;
         break;
     }
   });
 
-  code += `${indent(1)}});\n`;
+  code += `${indent(2)}});\n`;
   code += `});\n`;
-
   return code;
 };

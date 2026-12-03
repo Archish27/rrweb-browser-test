@@ -1,18 +1,16 @@
 import type { eventWithTime } from '@rrweb/types';
-import { indent } from '../utils';
+import { doubleQuoted, indent, q } from '../utils';
 import { extractMobileActions, type MobileLocator } from '../mobile/shared';
-
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 const selector = (loc?: MobileLocator): string => {
   if (!loc) return `$('~TODO_add_accessibility_id')`;
   switch (loc.strategy) {
     case 'id':
-      return `$('android=new UiSelector().resourceId("${esc(loc.value)}")')`;
+      return `$(${q(`android=new UiSelector().resourceId(${doubleQuoted(loc.value)})`)})`;
     case 'accessibility':
-      return `$('~${esc(loc.value)}')`;
+      return `$(${q(`~${loc.value}`)})`;
     case 'text':
-      return `$('android=new UiSelector().text("${esc(loc.value)}")')`;
+      return `$(${q(`android=new UiSelector().text(${doubleQuoted(loc.value)})`)})`;
   }
 };
 
@@ -36,7 +34,7 @@ export const generateAppiumTests = (
         code += `${indent(4)}await ${selector(a.locator)}.click();\n`;
         break;
       case 'input':
-        code += `${indent(4)}await ${selector(a.locator)}.setValue('${esc(a.text)}');\n`;
+        code += `${indent(4)}await ${selector(a.locator)}.setValue(${q(a.text)});\n`;
         break;
       case 'swipe':
         code += `${indent(4)}await driver.execute('mobile: swipeGesture', { direction: '${a.direction}', percent: 0.75 });\n`;

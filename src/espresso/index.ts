@@ -1,22 +1,25 @@
 import type { eventWithTime } from '@rrweb/types';
-import { indent } from '../utils';
+import { indent, kotlinString } from '../utils';
 import {
   extractMobileActions,
   resourceIdLeaf,
   type MobileLocator,
 } from '../mobile/shared';
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-
 const matcher = (loc?: MobileLocator): string => {
   if (!loc) return `withContentDescription("TODO_add_content_description")`;
   switch (loc.strategy) {
-    case 'id':
-      return `withId(R.id.${resourceIdLeaf(loc.value)})`;
+    case 'id': {
+      // R.id.<leaf> only for a valid identifier; anything else by name.
+      const leaf = resourceIdLeaf(loc.value);
+      return /^[A-Za-z_][A-Za-z0-9_]*$/.test(leaf)
+        ? `withId(R.id.${leaf})`
+        : `withResourceName(${kotlinString(leaf)})`;
+    }
     case 'accessibility':
-      return `withContentDescription("${esc(loc.value)}")`;
+      return `withContentDescription(${kotlinString(loc.value)})`;
     case 'text':
-      return `withText("${esc(loc.value)}")`;
+      return `withText(${kotlinString(loc.value)})`;
   }
 };
 
@@ -48,7 +51,7 @@ export const generateEspressoTests = (
         code += `${indent(2)}onView(${matcher(a.locator)}).perform(click())\n`;
         break;
       case 'input':
-        code += `${indent(2)}onView(${matcher(a.locator)}).perform(typeText("${esc(a.text)}"), closeSoftKeyboard())\n`;
+        code += `${indent(2)}onView(${matcher(a.locator)}).perform(typeText(${kotlinString(a.text)}), closeSoftKeyboard())\n`;
         break;
       case 'swipe':
         code += `${indent(2)}onView(isRoot()).perform(${swipeFn(a.direction)}())\n`;

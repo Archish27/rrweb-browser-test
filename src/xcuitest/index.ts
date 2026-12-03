@@ -1,19 +1,18 @@
 import type { eventWithTime } from '@rrweb/types';
-import { indent } from '../utils';
+import { indent, swiftString } from '../utils';
 import { extractMobileActions, type MobileLocator } from '../mobile/shared';
-
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
 /** Swift XCUIElement query for a tap target. */
 const tapTarget = (loc?: MobileLocator): string => {
   if (!loc) return `app.buttons["TODO_add_accessibility_identifier"]`;
-  if (loc.strategy === 'text') return `app.staticTexts["${esc(loc.value)}"]`;
-  return `app.buttons["${esc(loc.value)}"]`;
+  if (loc.strategy === 'text')
+    return `app.staticTexts[${swiftString(loc.value)}]`;
+  return `app.buttons[${swiftString(loc.value)}]`;
 };
 
 const inputTarget = (loc?: MobileLocator): string => {
   if (!loc) return `app.textFields["TODO_add_accessibility_identifier"]`;
-  return `app.textFields["${esc(loc.value)}"]`;
+  return `app.textFields[${swiftString(loc.value)}]`;
 };
 
 const swipeFn = (direction: 'up' | 'down' | 'left' | 'right') =>
@@ -45,7 +44,7 @@ export const generateXcuiTests = (
         break;
       case 'input':
         code += `${indent(2)}${inputTarget(a.locator)}.tap()\n`;
-        code += `${indent(2)}${inputTarget(a.locator)}.typeText("${esc(a.text)}")\n`;
+        code += `${indent(2)}${inputTarget(a.locator)}.typeText(${swiftString(a.text)})\n`;
         break;
       case 'swipe':
         code += `${indent(2)}app.${swipeFn(a.direction)}()\n`;
