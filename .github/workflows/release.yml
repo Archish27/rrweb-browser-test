@@ -44,11 +44,14 @@ jobs:
       - run: npm run lint && npm test
 
       - name: Create release PR or publish
-        uses: changesets/action@v2
+        # v1 (Node 24 runtime) pairs with @changesets/cli v2. v2 of this action
+        # needs CLI v3, which requires Node >= 22.11 for contributors.
+        uses: changesets/action@v1
         with:
-          version-script: npx changeset version
-          publish-script: npm run release
-          commit-message: 'chore: version packages'
-          pr-title: 'chore: version packages'
-          create-github-releases: true
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version: npx changeset version
+          publish: npm run release
+          commit: 'chore: version packages'
+          title: 'chore: version packages'
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
