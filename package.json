@@ -1,6 +1,6 @@
 {
   "name": "rrweb-browser-test",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Generate Playwright, Cypress, Puppeteer, Selenium and mobile (Appium, Espresso, XCUITest, Detox) tests from rrweb session recordings",
   "keywords": [
     "rrweb",
