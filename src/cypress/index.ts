@@ -1,127 +1,85 @@
+import type { eventWithTime } from '@rrweb/types';
+import type { Target } from '../selector';
 import {
-  EventType,
-  IncrementalSource,
-  MouseInteractions,
-  type eventWithTime,
-  type fullSnapshotEvent,
-  type inputData,
-  type mediaInteractionData,
-  type mouseInteractionData,
-  type mousemoveData,
-  type scrollData,
-  type viewportResizeData,
-} from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots, cssSelector, indent } from '../utils';
+  MASKED_PLACEHOLDER,
+  MASKED_VALUE_TODO,
+  indent,
+  isScriptValueInput,
+  q,
+} from '../utils';
+import { extractWebActions } from '../web/actions';
+
+const get = (t: Target): string =>
+  t.withText
+    ? `cy.contains(${q(t.withText.css)}, ${q(t.withText.text)})`
+    : `cy.get(${q(t.css)})`;
+
+/** `cy.type` treats `{…}` as key sequences; `{{}` types a literal `{`. */
+const typeText = (v: string) => v.replace(/\{/g, '{{}');
 
 export const generateCypressTests = (
   events: Array<eventWithTime | string>,
 ): string => {
+  const i = indent(4);
   let code = '';
 
   code += `describe('TODO: name the test block', () => {\n`;
   code += `  it('TODO: name the test case', () => {\n`;
 
-  const fullSnapshotEvents = events.filter(
-    (event) => (event as eventWithTime).type === EventType.FullSnapshot,
-  ) as fullSnapshotEvent[];
-  const nodeMap = buildNodeMapFromFullSnapshots(fullSnapshotEvents);
-
-  events.forEach((event: eventWithTime | string) => {
-    const e = event as eventWithTime;
-    switch (e.type) {
-      case EventType.Meta:
-        if (e.data.href) {
-          code += `${indent(3)}cy.visit('${e.data.href}');\n`;
-          code += `${indent(3)}cy.url().should('include', '${e.data.href}');\n`; // Assert URL after navigation
-        }
-        if (e.data.width && e.data.height) {
-          code += `${indent(3)}cy.viewport(${e.data.width}, ${e.data.height});\n`;
-        }
+  extractWebActions(events).forEach((a) => {
+    switch (a.kind) {
+      case 'navigate':
+        code += `${i}cy.visit(${q(a.href)});\n`;
+        code += `${i}cy.url().should('include', ${q(a.href)});\n`;
         break;
-
-      case EventType.IncrementalSnapshot:
-        const data = e.data;
-        const type = data.source;
-        let d;
-        switch (type) {
-          case IncrementalSource.MouseMove:
-          case IncrementalSource.TouchMove:
-            d = data as mousemoveData;
-            if (d.positions?.[0]?.x && d.positions?.[0]?.y) {
-              code += `${indent(3)}cy.get('body').trigger('mousemove', { clientX: ${d.positions[0].x}, clientY: ${d.positions[0].y} });\n`;
-            }
-            break;
-
-          case IncrementalSource.MouseInteraction:
-            d = data as mouseInteractionData;
-            if (d.type === MouseInteractions.Click) {
-              const clickNode = nodeMap.get(d.id);
-              const id = clickNode?.attributes?.id
-                ? `#${clickNode?.attributes?.id}`
-                : clickNode?.tagName === 'nav'
-                  ? `${clickNode?.tagName}:text-is("${clickNode.childNodes
-                      ?.filter((f) => f.tagName === 'a')
-                      ?.map((node) =>
-                        node.childNodes?.map(
-                          (n1) => (n1 as any)?.['textContent'],
-                        ),
-                      )
-                      .join(' ')}")`
-                  : clickNode?.tagName === 'a'
-                    ? `${clickNode?.tagName}:has-text("${clickNode.childNodes
-                        ?.map((node) => (node as any)?.['textContent'])
-                        .join(' ')}")`
-                    : clickNode !== undefined
-                      ? cssSelector(clickNode)
-                      : undefined;
-              if (id) {
-                if (clickNode?.tagName === 'nav') {
-                  code += `${indent(3)}cy.contains('${clickNode?.tagName}', ${id}).click();\n`;
-                } else {
-                  code += `${indent(3)}cy.get('${id}').click();\n`;
-                }
-              }
-            }
-            break;
-
-          case IncrementalSource.Scroll:
-            d = data as scrollData;
-            if (d.x && d.y) {
-              code += `${indent(3)}cy.get('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]').scrollTo(${d.x}, ${d.y});\n`;
-            }
-            break;
-
-          case IncrementalSource.ViewportResize:
-            d = data as viewportResizeData;
-            if (d.width && d.height) {
-              code += `${indent(3)}cy.viewport(${d.width}, ${d.height});\n`;
-            }
-            break;
-
-          case IncrementalSource.Input:
-            d = data as inputData;
-            if (d.text) {
-              code += `${indent(3)}cy.get('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]').type('${d.text}');\n`;
-              code += `${indent(3)}cy.get('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]').should('have.value', '${d.text}');\n`; // Assert input value
-            }
-            break;
-
-          case IncrementalSource.MediaInteraction:
-            d = data as mediaInteractionData;
-            if (d.type) {
-              code += `${indent(3)}cy.get('[data-id="${nodeMap.get(d.id)?.attributes?.id}"]').then((el) => el[0].${d.type}());\n`;
-            }
-            break;
-        }
+      case 'viewport':
+        code += `${i}cy.viewport(${a.width}, ${a.height});\n`;
         break;
-
-      default:
+      case 'mousemove':
+        code += `${i}cy.get('body').trigger('mousemove', { clientX: ${a.x}, clientY: ${a.y} });\n`;
+        break;
+      case 'click':
+        code += `${i}${get(a.target)}.click();\n`;
+        break;
+      case 'dblclick':
+        code += `${i}${get(a.target)}.dblclick();\n`;
+        break;
+      case 'fill': {
+        const value = a.masked ? MASKED_PLACEHOLDER : a.value;
+        if (a.masked) code += `${i}${MASKED_VALUE_TODO}\n`;
+        if (isScriptValueInput(a.target)) {
+          code += `${i}${get(a.target)}.invoke('val', ${q(value)}).trigger('input').trigger('change');\n`;
+        } else if (value === '') {
+          code += `${i}${get(a.target)}.clear();\n`;
+        } else {
+          code += `${i}${get(a.target)}.clear().type(${q(typeText(value))});\n`;
+        }
+        if (!a.masked)
+          code += `${i}${get(a.target)}.should('have.value', ${q(value)});\n`;
+        break;
+      }
+      case 'check':
+        code += `${i}${get(a.target)}.${a.checked ? 'check' : 'uncheck'}({ force: true });\n`;
+        break;
+      case 'select':
+        if (a.masked) code += `${i}${MASKED_VALUE_TODO}\n`;
+        code += `${i}${get(a.target)}.select(${q(a.masked ? MASKED_PLACEHOLDER : a.value)});\n`;
+        break;
+      case 'scroll':
+        code += a.target
+          ? `${i}${get(a.target)}.scrollTo(${a.x}, ${a.y});\n`
+          : `${i}cy.scrollTo(${a.x}, ${a.y});\n`;
+        break;
+      case 'media':
+        code += `${i}${get(a.target)}.then(($el) => $el[0].${a.action}());\n`;
+        break;
+      case 'seek':
+        code += `${i}${get(a.target)}.then(($el) => { $el[0].currentTime = ${a.currentTime}; });\n`;
         break;
     }
   });
 
   code += `  });\n`;
   code += `});\n`;
-
   return code;
 };

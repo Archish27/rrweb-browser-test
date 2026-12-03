@@ -3,12 +3,11 @@ import {
   IncrementalSource,
   MouseInteractions,
   type eventWithTime,
-  type fullSnapshotEvent,
   type inputData,
   type mouseInteractionData,
   type scrollData,
 } from '@rrweb/types';
-import { buildNodeMapFromFullSnapshots } from '../utils';
+import { DomMirror, normalizeEvents } from '../mirror';
 import type { SerializedNodeWithId } from '../types';
 
 export type MobileLocatorStrategy = 'id' | 'accessibility' | 'text';
@@ -89,13 +88,24 @@ export const extractMobileActions = (
 ): MobileAction[] => {
   const actions: MobileAction[] = [];
 
-  const fullSnapshots = events.filter(
-    (event) => (event as eventWithTime).type === EventType.FullSnapshot,
-  ) as fullSnapshotEvent[];
-  const nodeMap = buildNodeMapFromFullSnapshots(fullSnapshots);
+  // Node ids restart with every snapshot and change with every mutation, so
+  // resolve them against the tree as it was when each event fired.
+  const mirror = new DomMirror();
+  const nodeAt = (id: number): SerializedNodeWithId | undefined => {
+    const node = mirror.get(id);
+    if (!node) return undefined;
+    return {
+      id: node.id,
+      tagName: node.tagName,
+      attributes: node.attributes,
+      childNodes: mirror
+        .children(node)
+        .map((c) => ({ id: c.id, textContent: c.textContent }) as any),
+    };
+  };
 
-  events.forEach((event) => {
-    const e = event as eventWithTime;
+  normalizeEvents(events).forEach((e) => {
+    mirror.apply(e);
     if (e.type === EventType.Meta) {
       if ((e.data as any)?.href)
         actions.push({ kind: 'launch', url: (e.data as any).href });
@@ -113,7 +123,7 @@ export const extractMobileActions = (
         ) {
           actions.push({
             kind: 'tap',
-            locator: mobileLocator(nodeMap.get(d.id)),
+            locator: mobileLocator(nodeAt(d.id)),
           });
         }
         break;
@@ -123,7 +133,7 @@ export const extractMobileActions = (
         if (typeof d.text === 'string') {
           actions.push({
             kind: 'input',
-            locator: mobileLocator(nodeMap.get(d.id)),
+            locator: mobileLocator(nodeAt(d.id)),
             text: d.text,
           });
         }

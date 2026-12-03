@@ -1,18 +1,16 @@
 import type { eventWithTime } from '@rrweb/types';
-import { indent } from '../utils';
+import { indent, q } from '../utils';
 import { extractMobileActions, type MobileLocator } from '../mobile/shared';
-
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 const matcher = (loc?: MobileLocator): string => {
   if (!loc) return `by.id('TODO_add_testID')`;
   switch (loc.strategy) {
     case 'id':
-      return `by.id('${esc(loc.value)}')`;
+      return `by.id(${q(loc.value)})`;
     case 'accessibility':
-      return `by.label('${esc(loc.value)}')`;
+      return `by.label(${q(loc.value)})`;
     case 'text':
-      return `by.text('${esc(loc.value)}')`;
+      return `by.text(${q(loc.value)})`;
   }
 };
 
@@ -36,7 +34,7 @@ export const generateDetoxTests = (
         code += `${indent(4)}await element(${matcher(a.locator)}).tap();\n`;
         break;
       case 'input':
-        code += `${indent(4)}await element(${matcher(a.locator)}).typeText('${esc(a.text)}');\n`;
+        code += `${indent(4)}await element(${matcher(a.locator)}).typeText(${q(a.text)});\n`;
         break;
       case 'swipe':
         code += `${indent(4)}await element(by.id('scrollView')).swipe('${a.direction}');\n`;
